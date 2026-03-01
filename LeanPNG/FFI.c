@@ -85,6 +85,18 @@ LEAN_EXPORT lean_obj_res c_begin_read_from_file(b_lean_obj_arg p_obj, b_lean_obj
     return lean_io_result_mk_ok(lean_box(0));
 }
 
+/* Finish reading a PNG image, returning the pixel data as a ByteArray. */
+LEAN_EXPORT lean_obj_res c_finish_read(b_lean_obj_arg p_obj, uint32_t row_stride) {
+    png_image* p = (png_image*)lean_get_external_data(p_obj);
+    size_t size = PNG_IMAGE_SIZE(*p);
+    lean_obj_res buf = lean_alloc_sarray(1, size, size);
+    if (!png_image_finish_read(p, NULL, lean_sarray_cptr(buf), (png_int_32)row_stride, NULL)) {
+        lean_dec(buf);
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
+    }
+    return lean_io_result_mk_ok(buf);
+}
+
 /* Return the size in bytes of the buffer required for a PNG image. */
 LEAN_EXPORT lean_obj_res c_image_size(b_lean_obj_arg p_obj) {
     png_image* p = (png_image*)lean_get_external_data(p_obj);

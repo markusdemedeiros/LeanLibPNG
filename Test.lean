@@ -95,9 +95,25 @@ def testWriteToMemory : IO Unit := do
   unless out == expected2x2_hexdump do
     throw (IO.userError "writeToMemory output does not match expected PNG bytes")
 
+def testBeginReadFromFile : IO Unit := do
+  -- depends on testWriteToFile having run first
+  let i ← PNGImage.new
+  i.beginReadFromFile test2x2Path
+  checkEq "width after begin read"  (← i.getWidth)  2
+  checkEq "height after begin read" (← i.getHeight) 2
+
+def testRoundTrip : IO Unit := do
+  -- depends on testWriteToFile having run first
+  let i ← PNGImage.new
+  i.beginReadFromFile test2x2Path
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let pixels ← i.finishRead 0
+  unless pixels == test2x2 do
+    throw (IO.userError "round-trip pixel data does not match original")
+
 def main : IO Unit := do
   -- Reset test output directory
-  IO.FS.removeDirAll testOutputDir |>.catch (fun _ => pure ())
+  try IO.FS.removeDirAll testOutputDir catch _ => pure ()
   IO.FS.createDirAll testOutputDir
   testDefaults
   testSetWidth
@@ -109,4 +125,6 @@ def main : IO Unit := do
   testFormatsDistinct
   testWriteToFile
   testWriteToMemory
+  testBeginReadFromFile
+  testRoundTrip
   println! "All tests passed."
