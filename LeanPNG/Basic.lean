@@ -57,6 +57,9 @@ namespace PNGImage
 /-- Update the height of a PNGImage. -/
 @[extern "c_set_height"] opaque setHeight (p : @& PNGImage) (h : UInt32) : IO Unit
 
+/-- Begin reading a PNG from a memory buffer, filling width/height/format/flags from the header. -/
+@[extern "c_begin_read_from_memory"] opaque beginReadFromMemory (p : @& PNGImage) (buf : @& ByteArray) : IO Unit
+
 /-- Finish reading a PNG, decoding pixels into a returned ByteArray. -/
 @[extern "c_finish_read"] opaque finishRead (p : @& PNGImage) (rowStride : UInt32) : IO ByteArray
 

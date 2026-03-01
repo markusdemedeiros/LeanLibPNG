@@ -111,6 +111,19 @@ def testRoundTrip : IO Unit := do
   unless pixels == test2x2 do
     throw (IO.userError "round-trip pixel data does not match original")
 
+def testMemoryRoundTrip : IO Unit := do
+  let i ← PNGImage.new
+  i.setWidth 2
+  i.setHeight 2
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let encoded ← i.writeToMemory test2x2 0
+  let j ← PNGImage.new
+  j.beginReadFromMemory encoded
+  j.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let pixels ← j.finishRead 0
+  unless pixels == test2x2 do
+    throw (IO.userError "in-memory round-trip pixel data does not match original")
+
 def main : IO Unit := do
   -- Reset test output directory
   try IO.FS.removeDirAll testOutputDir catch _ => pure ()
@@ -127,4 +140,5 @@ def main : IO Unit := do
   testWriteToMemory
   testBeginReadFromFile
   testRoundTrip
+  testMemoryRoundTrip
   println! "All tests passed."

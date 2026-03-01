@@ -76,6 +76,16 @@ LEAN_EXPORT lean_obj_res c_format_linear_ya()    { return lean_io_result_mk_ok(l
 LEAN_EXPORT lean_obj_res c_format_linear_rgb()   { return lean_io_result_mk_ok(lean_box_uint32(PNG_FORMAT_LINEAR_RGB)); }
 LEAN_EXPORT lean_obj_res c_format_linear_rgba()  { return lean_io_result_mk_ok(lean_box_uint32(PNG_FORMAT_LINEAR_RGB_ALPHA)); }
 
+/* Begin reading a PNG image from a memory buffer. */
+LEAN_EXPORT lean_obj_res c_begin_read_from_memory(b_lean_obj_arg p_obj, b_lean_obj_arg buf_obj) {
+    png_image* p = (png_image*)lean_get_external_data(p_obj);
+    const void* buf = lean_sarray_cptr(buf_obj);
+    size_t size = lean_sarray_size(buf_obj);
+    if (!png_image_begin_read_from_memory(p, buf, size))
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
 /* Begin reading a PNG image from a file. */
 LEAN_EXPORT lean_obj_res c_begin_read_from_file(b_lean_obj_arg p_obj, b_lean_obj_arg filename_obj) {
     png_image* p = (png_image*)lean_get_external_data(p_obj);
