@@ -3,6 +3,7 @@ open Lake DSL System
 
 package "LeanPNG" where
   version := v!"0.1.0"
+  testDriver := "LeanPNGTest"
 
 target ffiLib (pkg : NPackage __name__) : FilePath := do
   let oFile := pkg.buildDir / "ffi" / "FFI.o"
@@ -23,6 +24,6 @@ lean_lib LeanPNG where
 
 @[default_target]
 lean_exe "LeanPNGTest" where
-  root := `Main
+  root := `Test
   moreLinkObjs := linkObjs
   moreLinkArgs := linkArgs
