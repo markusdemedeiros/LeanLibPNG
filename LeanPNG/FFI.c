@@ -30,6 +30,8 @@ static lean_external_class *get_png_image_class() {
 /* Allocate a new libpng png_image structure. */
 LEAN_EXPORT lean_obj_res c_new() {
     png_image *p = malloc(sizeof(png_image));
+    if (p == NULL)
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string("malloc failed")));
     memset(p, 0, sizeof(png_image));
     png_image_defaults(p);
     return lean_io_result_mk_ok(lean_alloc_external(get_png_image_class(), p));
@@ -128,9 +130,10 @@ LEAN_EXPORT lean_obj_res c_write_to_file(b_lean_obj_arg p_obj, b_lean_obj_arg fi
 LEAN_EXPORT lean_obj_res c_write_to_memory(b_lean_obj_arg p_obj, b_lean_obj_arg buffer_obj, uint32_t row_stride) {
     png_image* p = (png_image*)lean_get_external_data(p_obj);
     const void* buffer = lean_sarray_cptr(buffer_obj);
-    /* First pass: get required output size. */
+    /* First pass: get required output size (returns 0 by design, check warning_or_error). */
     png_alloc_size_t out_size = 0;
-    if (!png_image_write_to_memory(p, NULL, &out_size, 0, buffer, (png_int_32)row_stride, NULL))
+    png_image_write_to_memory(p, NULL, &out_size, 0, buffer, (png_int_32)row_stride, NULL);
+    if (p->warning_or_error > 1)
         return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
     /* Allocate a Lean ByteArray of the required size. */
     lean_obj_res out = lean_alloc_sarray(1, out_size, out_size);

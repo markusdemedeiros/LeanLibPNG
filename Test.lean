@@ -124,6 +124,122 @@ def testMemoryRoundTrip : IO Unit := do
   unless pixels == test2x2 do
     throw (IO.userError "in-memory round-trip pixel data does not match original")
 
+def testReadBadFile : IO Unit := do
+  let i ← PNGImage.new
+  let threw ← try
+    i.beginReadFromFile "nonexistent.png"
+    pure false
+  catch _ => pure true
+  unless threw do
+    throw (IO.userError "expected beginReadFromFile to throw on nonexistent file")
+
+def testFormatConversion : IO Unit := do
+  -- Write as RGBA, read back as RGB (drops alpha)
+  let i ← PNGImage.new
+  i.setWidth 2
+  i.setHeight 2
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let encoded ← i.writeToMemory test2x2 0
+  let j ← PNGImage.new
+  j.beginReadFromMemory encoded
+  j.setFormatRaw (← PNGFormat.rgb.toUInt32)
+  let pixels ← j.finishRead 0
+  -- 2x2 RGB = 12 bytes: red(255,0,0) green(0,255,0) blue(0,0,255) white(255,255,255)
+  let expectedRGB := ByteArray.mk #[
+    255, 0,   0,
+    0,   255, 0,
+    0,   0,   255,
+    255, 255, 255
+  ]
+  unless pixels == expectedRGB do
+    throw (IO.userError "RGBA→RGB format conversion produced wrong pixels")
+
+def testImageSize : IO Unit := do
+  let i ← PNGImage.new
+  i.setWidth 10
+  i.setHeight 20
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  -- 10 * 20 * 4 bytes per pixel = 800
+  checkEq "imageSize for 10x20 RGBA" (← i.imageSize) 800
+
+def testMultipleImages : IO Unit := do
+  -- Two independent PNGImage instances don't interfere
+  let a ← PNGImage.new
+  let b ← PNGImage.new
+  a.setWidth 10
+  b.setWidth 20
+  checkEq "a width" (← a.getWidth) 10
+  checkEq "b width" (← b.getWidth) 20
+
+def testFormatConversionGray : IO Unit := do
+  -- Write as RGBA, read back as grayscale
+  let i ← PNGImage.new
+  i.setWidth 2
+  i.setHeight 2
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let encoded ← i.writeToMemory test2x2 0
+  let j ← PNGImage.new
+  j.beginReadFromMemory encoded
+  j.setFormatRaw (← PNGFormat.gray.toUInt32)
+  let pixels ← j.finishRead 0
+  -- 2x2 gray = 4 bytes; values are luminance conversions
+  checkEq "gray pixel count" pixels.size 4
+
+def test1x1 : IO Unit := do
+  let i ← PNGImage.new
+  i.setWidth 1
+  i.setHeight 1
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let pixel := ByteArray.mk #[128, 64, 32, 255]
+  let encoded ← i.writeToMemory pixel 0
+  let j ← PNGImage.new
+  j.beginReadFromMemory encoded
+  j.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let out ← j.finishRead 0
+  unless out == pixel do
+    throw (IO.userError "1x1 round-trip failed")
+
+def testLargeImage : IO Unit := do
+  let w : UInt32 := 256
+  let h : UInt32 := 256
+  let i ← PNGImage.new
+  i.setWidth w
+  i.setHeight h
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let size := (← i.imageSize).toNat
+  checkEq "large image buffer size" size (256 * 256 * 4)
+  -- Generate a gradient: R=x, G=y, B=0, A=255
+  let mut buf := ByteArray.empty
+  for y in [:256] do
+    for x in [:256] do
+      buf := buf.push x.toUInt8
+      buf := buf.push y.toUInt8
+      buf := buf.push 0
+      buf := buf.push 255
+  let encoded ← i.writeToMemory buf 0
+  let j ← PNGImage.new
+  j.beginReadFromMemory encoded
+  checkEq "large image width"  (← j.getWidth)  256
+  checkEq "large image height" (← j.getHeight) 256
+  j.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let pixels ← j.finishRead 0
+  unless pixels == buf do
+    throw (IO.userError "256x256 round-trip failed")
+
+def testWriteBadState : IO Unit := do
+  let i ← PNGImage.new
+  -- width=0 should cause libpng to reject the write
+  i.setWidth 0
+  i.setHeight 0
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let buf := ByteArray.empty
+  let threw ← try
+    i.writeToFile (testOutputDir ++ "/bad.png") buf 0
+    pure false
+  catch _ => pure true
+  unless threw do
+    throw (IO.userError "expected writeToFile to throw with width=0")
+
 def main : IO Unit := do
   -- Reset test output directory
   try IO.FS.removeDirAll testOutputDir catch _ => pure ()
@@ -141,4 +257,12 @@ def main : IO Unit := do
   testBeginReadFromFile
   testRoundTrip
   testMemoryRoundTrip
+  testReadBadFile
+  testFormatConversion
+  testImageSize
+  testMultipleImages
+  testFormatConversionGray
+  test1x1
+  testLargeImage
+  testWriteBadState
   println! "All tests passed."
