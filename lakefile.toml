@@ -1,7 +1,0 @@
-name = "lean-png"
-version = "0.1.0"
-defaultTargets = ["lean-png"]
-
-[[lean_exe]]
-name = "lean-png"
-root = "Main"

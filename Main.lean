@@ -1,2 +1,6 @@
-def main : IO Unit :=
-  IO.println s!"Hello, world!"
+import LeanPNG
+
+open LibPNG
+
+def main : IO Unit := do
+  let i ← PNGImage.new
