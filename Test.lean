@@ -50,26 +50,55 @@ def testFormatsDistinct : IO Unit := do
   if rgb == rgba || rgb == gray || rgba == gray then
     throw (IO.userError "expected rgb, rgba, gray to have distinct format values")
 
-def testWriteToFile : IO Unit := do
-  let path := "/tmp/leanpng_test.png"
-  let i ← PNGImage.new
-  i.setWidth 2
-  i.setHeight 2
-  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
-  let size := (← i.imageSize).toNat
-  let buffer := ByteArray.mk #[
+
+def test2x2 := ByteArray.mk #[
     255, 0,   0,   255,
     0,   255, 0,   255,
     0,   0,   255, 255,
     255, 255, 255, 255
   ]
-  unless buffer.size == size do
-    throw (IO.userError s!"buffer size mismatch: expected {size}, got {buffer.size}")
-  i.writeToFile path buffer 0
+
+def expected2x2_hexdump : ByteArray := ByteArray.mk #[
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x72, 0xb6, 0x0d,
+  0x24, 0x00, 0x00, 0x00, 0x01, 0x73, 0x52, 0x47, 0x42, 0x00, 0xae, 0xce, 0x1c, 0xe9, 0x00, 0x00,
+  0x00, 0x19, 0x49, 0x44, 0x41, 0x54, 0x08, 0x99, 0x05, 0xc1, 0x01, 0x0d, 0x00, 0x00, 0x0c, 0xc3,
+  0x20, 0x96, 0xdc, 0xbf, 0xe5, 0x1e, 0x44, 0xd2, 0x4d, 0xc2, 0x03, 0x3e, 0xff, 0x06, 0x00, 0x3e,
+  0xe7, 0x9a, 0xaf, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
+]
+
+def testOutputDir : String := "test-output"
+def test2x2Path : String := testOutputDir ++ "/2x2.png"
+
+def testWriteToFile : IO Unit := do
+  let path := test2x2Path
+  let i ← PNGImage.new
+  i.setWidth 2
+  i.setHeight 2
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let size := (← i.imageSize).toNat
+  unless test2x2.size == size do
+    throw (IO.userError s!"buffer size mismatch: expected {size}, got {test2x2.size}")
+  i.writeToFile path test2x2 0
   unless (← System.FilePath.pathExists path) do
     throw (IO.userError s!"expected file {path} to exist after write")
 
+def testWriteToMemory : IO Unit := do
+  let i ← PNGImage.new
+  i.setWidth 2
+  i.setHeight 2
+  i.setFormatRaw (← PNGFormat.rgba.toUInt32)
+  let size := (← i.imageSize).toNat
+  unless test2x2.size == size do
+    throw (IO.userError s!"buffer size mismatch: expected {size}, got {test2x2.size}")
+  let out ← i.writeToMemory test2x2 0
+  unless out == expected2x2_hexdump do
+    throw (IO.userError "writeToMemory output does not match expected PNG bytes")
+
 def main : IO Unit := do
+  -- Reset test output directory
+  IO.FS.removeDirAll testOutputDir |>.catch (fun _ => pure ())
+  IO.FS.createDirAll testOutputDir
   testDefaults
   testSetWidth
   testSetHeight
@@ -79,4 +108,5 @@ def main : IO Unit := do
   testFormatRoundtrip
   testFormatsDistinct
   testWriteToFile
+  testWriteToMemory
   println! "All tests passed."

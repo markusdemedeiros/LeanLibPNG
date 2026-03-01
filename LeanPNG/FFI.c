@@ -76,6 +76,15 @@ LEAN_EXPORT lean_obj_res c_format_linear_ya()    { return lean_io_result_mk_ok(l
 LEAN_EXPORT lean_obj_res c_format_linear_rgb()   { return lean_io_result_mk_ok(lean_box_uint32(PNG_FORMAT_LINEAR_RGB)); }
 LEAN_EXPORT lean_obj_res c_format_linear_rgba()  { return lean_io_result_mk_ok(lean_box_uint32(PNG_FORMAT_LINEAR_RGB_ALPHA)); }
 
+/* Begin reading a PNG image from a file. */
+LEAN_EXPORT lean_obj_res c_begin_read_from_file(b_lean_obj_arg p_obj, b_lean_obj_arg filename_obj) {
+    png_image* p = (png_image*)lean_get_external_data(p_obj);
+    const char* filename = lean_string_cstr(filename_obj);
+    if (!png_image_begin_read_from_file(p, filename))
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
 /* Return the size in bytes of the buffer required for a PNG image. */
 LEAN_EXPORT lean_obj_res c_image_size(b_lean_obj_arg p_obj) {
     png_image* p = (png_image*)lean_get_external_data(p_obj);
@@ -91,6 +100,24 @@ LEAN_EXPORT lean_obj_res c_write_to_file(b_lean_obj_arg p_obj, b_lean_obj_arg fi
     if (!result)
         return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
     return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* Write a PNG image to a memory buffer, returned as a ByteArray. */
+LEAN_EXPORT lean_obj_res c_write_to_memory(b_lean_obj_arg p_obj, b_lean_obj_arg buffer_obj, uint32_t row_stride) {
+    png_image* p = (png_image*)lean_get_external_data(p_obj);
+    const void* buffer = lean_sarray_cptr(buffer_obj);
+    /* First pass: get required output size. */
+    png_alloc_size_t out_size = 0;
+    if (!png_image_write_to_memory(p, NULL, &out_size, 0, buffer, (png_int_32)row_stride, NULL))
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
+    /* Allocate a Lean ByteArray of the required size. */
+    lean_obj_res out = lean_alloc_sarray(1, out_size, out_size);
+    /* Second pass: write into it. */
+    if (!png_image_write_to_memory(p, lean_sarray_cptr(out), &out_size, 0, buffer, (png_int_32)row_stride, NULL)) {
+        lean_dec(out);
+        return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(p->message)));
+    }
+    return lean_io_result_mk_ok(out);
 }
 
 /* Obtain the format of a PNG image structure. */

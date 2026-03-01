@@ -57,11 +57,17 @@ namespace PNGImage
 /-- Update the height of a PNGImage. -/
 @[extern "c_set_height"] opaque setHeight (p : @& PNGImage) (h : UInt32) : IO Unit
 
+/-- Begin reading a PNG from a file, filling width/height/format/flags from the header. -/
+@[extern "c_begin_read_from_file"] opaque beginReadFromFile (p : @& PNGImage) (filename : @& String) : IO Unit
+
 /-- Return the required buffer size in bytes for this image. -/
 @[extern "c_image_size"] opaque imageSize (p : @& PNGImage) : IO USize
 
 /-- Write a PNGImage to a file. The buffer must be at least PNG_IMAGE_SIZE bytes. -/
 @[extern "c_write_to_file"] opaque writeToFile (p : @& PNGImage) (filename : @& String) (buffer : @& ByteArray) (rowStride : UInt32) : IO Unit
+
+/-- Write a PNGImage to memory, returning the PNG-encoded bytes. -/
+@[extern "c_write_to_memory"] opaque writeToMemory (p : @& PNGImage) (buffer : @& ByteArray) (rowStride : UInt32) : IO ByteArray
 
 /-- Return the format of a PNGImage (raw PNG_FORMAT_* value). -/
 @[extern "c_get_format_raw"] opaque getFormatRaw (p : @& PNGImage) : IO UInt32
